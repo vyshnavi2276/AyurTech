@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Ayurvedic Health Cloud</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 0; padding: 0; background:#f4f8f6; }
+    header { background:#2e7d32; color:#fff; padding:15px; text-align:center; }
+    .container { max-width:700px; margin:20px auto; background:#fff; padding:20px; border-radius:10px; box-shadow:0 2px 8px rgba(0,0,0,0.2);}
+    h2 { margin-top:0; color:#2e7d32; }
+    input, select, button, textarea { width:100%; padding:10px; margin:8px 0; border-radius:6px; border:1px solid #ccc; }
+    button { background:#2e7d32; color:#fff; cursor:pointer; font-weight:bold; border:none; }
+    button:hover { background:#1b5e20; }
+    .hidden { display:none; }
+    .diet-item, .med-item { padding:8px; margin:6px 0; background:#e8f5e9; border-left:4px solid #2e7d32; border-radius:4px; }
+    .calendar { display:grid; grid-template-columns:repeat(7,1fr); gap:5px; }
+    .slot { padding:10px; text-align:center; border-radius:6px; cursor:pointer; }
+    .green{background:#a5d6a7;} .blue{background:#90caf9;} .red{background:#ef9a9a;}
+    .invoice { border:1px solid #ccc; padding:10px; border-radius:8px; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; }
+    th,td { border:1px solid #ccc; padding:8px; text-align:left; }
+    th { background:#e0f2f1; }
+    .right { text-align:right; }
+  </style>
+</head>
+<body>
+  <header><h1>🌿 Ayurvedic Health Cloud</h1></header>
+  <div class="container">
+
+    <!-- Step 1: Register -->
+    <div id="registerScreen">
+      <h2>Register</h2>
+      <input id="regName" placeholder="Full Name">
+      <input id="regEmail" placeholder="Email">
+      <input id="regPass" type="password" placeholder="Password">
+      <button id="btnRegister">Register</button>
+      <p>Already have an account? <a href="#" id="toLogin">Login</a></p>
+    </div>
+
+    <!-- Step 2: Login -->
+    <div id="loginScreen" class="hidden">
+      <h2>Login</h2>
+      <input id="loginEmail" placeholder="Email">
+      <input id="loginPass" type="password" placeholder="Password">
+      <button id="btnLogin">Login</button>
+    </div>
+
+    <!-- Step 3: Patient Intake -->
+    <div id="intakeScreen" class="hidden">
+      <h2>Patient Intake</h2>
+      <input id="pName" placeholder="Patient Name">
+      <input id="pAge" type="number" placeholder="Age">
+      <select id="pGender">
+        <option>Male</option><option>Female</option><option>Other</option>
+      </select>
+      <textarea id="pLifestyle" placeholder="Lifestyle"></textarea>
+      <textarea id="pAllergies" placeholder="Allergies"></textarea>
+      <textarea id="pIssue" placeholder="Health Issue"></textarea>
+      <button id="btnSavePatient">Save & Generate Plan</button>
+    </div>
+
+    <!-- Step 4: Diet & Medicines -->
+    <div id="planScreen" class="hidden">
+      <h2>Diet Plan</h2>
+      <div id="dietContainer"></div>
+      <h2>Prescribed Medicines</h2>
+      <div id="medContainer"></div>
+      <button id="toAppointment">Proceed to Appointment</button>
+    </div>
+
+    <!-- Step 5: Appointment -->
+    <div id="appointScreen" class="hidden">
+      <h2>Book Appointment</h2>
+      <div class="calendar" id="calendar"></div>
+      <button id="toBilling">Proceed to Billing</button>
+    </div>
+
+    <!-- Step 6: Billing -->
+    <div id="billingScreen" class="hidden">
+      <h2>Invoice</h2>
+      <div class="invoice" id="invoiceContent"></div>
+      <button onclick="window.print()">Download / Print Invoice</button>
+    </div>
+
+  </div>
+
+<script>
+/* --- State --- */
+const state = { user:null, patient:null, booking:null };
+
+/* --- Helpers --- */
+const el=id=>document.getElementById(id);
+const show=id=>el(id).classList.remove('hidden');
+const hide=id=>el(id).classList.add('hidden');
+
+/* --- Auth --- */
+el('btnRegister').onclick=()=>{
+  localStorage.setItem('demo_user', JSON.stringify({name:el('regName').value,email:el('regEmail').value,pass:el('regPass').value}));
+  alert('Registered! Please login.');
+  hide('registerScreen'); show('loginScreen');
+};
+el('toLogin').onclick=()=>{ hide('registerScreen'); show('loginScreen'); };
+el('btnLogin').onclick=()=>{
+  const u=JSON.parse(localStorage.getItem('demo_user')||'{}');
+  if(u.email===el('loginEmail').value && u.pass===el('loginPass').value){
+    state.user=u;
+    hide('loginScreen'); show('intakeScreen');
+  } else alert('Invalid credentials');
+};
+
+/* --- Patient Intake --- */
+el('btnSavePatient').onclick=()=>{
+  state.patient={
+    name:el('pName').value, age:el('pAge').value, gender:el('pGender').value,
+    lifestyle:el('pLifestyle').value, allergies:el('pAllergies').value, issue:el('pIssue').value
+  };
+  generatePlan(state.patient);
+  hide('intakeScreen'); show('planScreen');
+};
+
+/* --- Diet & Medicines --- */
+function generatePlan(p){
+  const diet=[
+    {meal:'Breakfast',item:'Herbal tea + Fruits (avoid '+(p.allergies||'allergens')+')'},
+    {meal:'Lunch',item:'Rice, dal, vegetables'},
+    {meal:'Dinner',item:'Light soup + roti'}
+  ];
+  el('dietContainer').innerHTML='';
+  diet.forEach(d=>{
+    const div=document.createElement('div'); div.className='diet-item';
+    div.innerHTML=`<b>${d.meal}</b>: ${d.item}`; el('dietContainer').appendChild(div);
+  });
+
+  const meds=getMedicines(p);
+  el('medContainer').innerHTML='';
+  meds.forEach(m=>{
+    const div=document.createElement('div'); div.className='med-item';
+    div.textContent=`${m.name} - ₹${m.price}`; el('medContainer').appendChild(div);
+  });
+  state.meds=meds;
+}
+function getMedicines(p){
+  if((p.issue||'').toLowerCase().includes('diabetes'))
+    return[{name:'Neem tablets',price:120},{name:'Gudmar churna',price:150}];
+  if((p.issue||'').toLowerCase().includes('cold'))
+    return[{name:'Tulsi drops',price:90},{name:'Chyawanprash',price:200}];
+  return[{name:'Ashwagandha',price:180}];
+}
+el('toAppointment').onclick=()=>{ hide('planScreen'); show('appointScreen'); };
+
+/* --- Appointment --- */
+function initCalendar(){
+  const cal=el('calendar'); cal.innerHTML='';
+  for(let i=1;i<=14;i++){
+    const slot=document.createElement('div'); slot.className='slot';
+    if(i%5===0){slot.classList.add('red'); slot.textContent='Day '+i+' Full';}
+    else if(i%3===0){slot.classList.add('blue'); slot.textContent='Day '+i+' Few';}
+    else{slot.classList.add('green'); slot.textContent='Day '+i+' Free';}
+    slot.onclick=()=>{ state.booking='Day '+i; alert('Booked '+state.booking); };
+    cal.appendChild(slot);
+  }
+}
+initCalendar();
+el('toBilling').onclick=()=>{ generateInvoice(); hide('appointScreen'); show('billingScreen'); };
+
+/* --- Billing --- */
+function generateInvoice(){
+  let html='<table><tr><th>Item</th><th class="right">₹</th></tr>';
+  let total=0;
+  state.meds.forEach(m=>{ html+=`<tr><td>${m.name}</td><td class="right">${m.price}</td></tr>`; total+=m.price; });
+  html+=`<tr><th>Total</th><th class="right">${total}</th></tr></table>`;
+  el('invoiceContent').innerHTML=`<p>Invoice for ${state.patient.name}</p>`+html;
+}
+</script>
+</body>
+</html>
